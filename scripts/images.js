@@ -163,7 +163,7 @@ function rewrite(name, change) {
 if (process.argv.includes("--stamp")) {
   // Link previews remember images for a long time, so the deployed pages ask
   // for the image with the date on, which makes a new address every day
-  for (const name of ["index.html", "month.html"]) {
+  for (const name of ["index.html", "month.html", "wallpaper.html"]) {
     rewrite(name, (html) =>
       html
         .replace(/og-image\.png(\?[^"]*)?"/g, `og-image.png?${date}"`)

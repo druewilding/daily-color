@@ -65,10 +65,20 @@
         return "data:image/svg+xml," + encodeURIComponent(svg);
       }
 
-      // ?date=YYYY-MM-DD, read as a day where you are (not as UTC midnight)
+      // ?date=YYYY-MM-DD, read as a day where you are (not as UTC midnight),
+      // or ?date=today, tomorrow or yesterday, or ?date=random for any day
       function dateFromUrl() {
-        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(new URLSearchParams(location.search).get("date") || "");
+        const value = (new URLSearchParams(location.search).get("date") || "").trim().toLowerCase();
+        const named = { today: 0, tomorrow: 1, yesterday: -1 };
+        if (Object.hasOwn(named, value)) return addDays(startOfDay(new Date()), named[value]);
+        if (value === "random") return randomDay();
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
         return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+      }
+
+      // Any day this century, a different one every time the page loads
+      function randomDay() {
+        return new Date(2000, 0, 1 + Math.floor(Math.random() * 36525));
       }
 
       function startOfDay(d) {
@@ -219,7 +229,10 @@
       <p>
         Add a date to the address to see that day, like
         <a href="?date=2027-01-01"><code>?date=2027-01-01</code></a
-        >. There's also <a href="month">a page of the next 36 days</a>.
+        >, <a href="?date=tomorrow"><code>?date=tomorrow</code></a
+        >, or <a href="?date=random"><code>?date=random</code></a> for a surprise. There's also
+        <a href="month">a page of the next 36 days</a>, and <a href="wallpaper">a wallpaper</a> for your computer in the
+        day's colors, a new one every day.
       </p>
 
       <h3>In a JavaScript or TypeScript project</h3>
