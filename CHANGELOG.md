@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.1](https://github.com/druewilding/daily-color/compare/v4.0.0...v4.0.1) (2026-11-30)
+
+
+### Continuous Integration
+
+* Stop deploying on push to main ([#84](https://github.com/druewilding/daily-color/issues/84)) ([720eaea](https://github.com/druewilding/daily-color/commit/720eaea37540bd6c57d975307e17b901c3ed44ed))
+
 ## [4.0.0](https://github.com/druewilding/daily-color/compare/v3.0.0...v4.0.0) (2026-11-30)
 
 
