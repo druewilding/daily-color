@@ -1,13 +1,14 @@
 name: Deploy please
 
-# Puts the site on GitHub Pages, with pictures in the day's color: one for
-# link previews (og-image.png) and icons for phone home screens. Those don't
-# run JavaScript, so the pictures are made here, and the site is deployed
-# again every night to keep them today's.
+# Puts the latest release of the site on GitHub Pages, with pictures in the
+# day's color: one for link previews (og-image.png) and icons for phone home
+# screens. Those don't run JavaScript, so the pictures are made here, and the
+# release is deployed again every night to keep them today's.
+#
+# Only releases go live. Merging to main doesn't deploy anything until
+# release please makes a release of it.
 
 on:
-  push:
-    branches: [main]
   release:
     types: [created]
   # GitHub can start scheduled runs late when it's busy, and turns them off in
@@ -15,7 +16,7 @@ on:
   # changing, turn this workflow back on in the Actions tab.
   schedule:
     - cron: "7 0 * * *" # just after midnight UTC
-  workflow_dispatch:
+  workflow_dispatch: # deploys the latest release again
 
 permissions:
   contents: read
@@ -35,8 +36,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Check out code
+      # A release deploys itself. The nightly run, and running it by hand,
+      # deploy the latest release again, never what's on main.
+      - name: Find the latest release
+        id: latest
+        if: github.event_name != 'release'
+        run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+      - name: Check out the release
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name || steps.latest.outputs.tag }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
