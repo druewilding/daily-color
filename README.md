@@ -163,6 +163,12 @@ Install dependencies:
 npm install
 ```
 
+See the demo page at [localhost:6766](http://localhost:6766):
+
+```bash
+npm run dev
+```
+
 Run tests:
 
 ```bash
