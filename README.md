@@ -91,6 +91,7 @@ Using the CLI:
 dailycolor                        # today's color
 dailycolor complementary          # the color opposite it
 dailycolor triadic analogous      # several, labeled
+dailycolor --date tomorrow        # tomorrow's color (or today, or yesterday)
 dailycolor all --date 2027-01-01  # everything, for another day
 dailycolor --help                 # all the options
 dailycolor --version
@@ -100,9 +101,9 @@ dailycolor --version
 
 daily-color comes with an [MCP](https://modelcontextprotocol.io) server, so an AI assistant can look up the color of any day and the colors that go with it. It has:
 
-- A tool, `get_daily_colors`, which the AI uses when it wants colors. It takes an optional `date` (like `2027-01-01`, today if left out) and `days` (up to 31 days in a row).
+- A tool, `get_daily_colors`, which the AI uses when it wants colors. It takes an optional `date` (like `2027-01-01`, or `today`, `tomorrow` or `yesterday`; today if left out) and `days` (up to 31 days in a row).
 - Resources, which you can attach to a conversation yourself: `daily-color://today`, or any day, like `daily-color://2027-01-01`. Apps that subscribe to `daily-color://today` hear when it changes at midnight.
-- A prompt, `theme_from_daily_color`, which asks for a website color theme made from a day's colors. It takes an optional `date`, and `mode` (`light` or `dark`, or leave it out for both). In Claude Code it's the `/mcp__daily-color__theme_from_daily_color` command.
+- A prompt, `theme_from_daily_color`, which asks for a website color theme made from a day's colors. It takes an optional `date`, and `mode` (`light` or `dark`, or leave it out for both). In Claude Code it's the `/mcp__daily-color__theme_from_daily_color` command, like `/mcp__daily-color__theme_from_daily_color tomorrow dark`.
 
 Apps that support it can suggest dates and modes as you type them.
 

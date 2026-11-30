@@ -102,6 +102,26 @@ test("the CLI prints the colors that go with it", () => {
   assert.equal(cli("split-complementary", "-d", "2024-11-09").stdout.trim(), p.splitComplementary.join(" "));
 });
 
+test("the CLI knows today, tomorrow and yesterday", () => {
+  // The day it means, worked out just before and just after, in case the
+  // test runs over midnight
+  const colorsFor = (offset) => {
+    const now = new Date();
+    return getDailyColor(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
+  };
+  for (const [name, offset] of [
+    ["today", 0],
+    ["tomorrow", 1],
+    ["yesterday", -1],
+    ["Tomorrow", 1],
+  ]) {
+    const before = colorsFor(offset);
+    const printed = cli("--date", name).stdout.trim();
+    assert.ok([before, colorsFor(offset)].includes(printed), `${name} printed ${printed}`);
+  }
+  assert.equal(cli("--date", "constructor").status, 1);
+});
+
 test("the CLI labels them all", () => {
   const lines = cli("all", "--date", "2024-11-09").stdout.trim().split("\n");
   assert.equal(lines.length, 7);
