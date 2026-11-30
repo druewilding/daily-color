@@ -206,8 +206,35 @@ main h2:first-child {
 }
 
 main h3 {
-  margin-block-start: var(--klods-space-6);
-  font-size: 1.2rem;
+  margin-block-start: calc(var(--klods-space-6) * 1.25);
+  font-size: 1.45rem;
+}
+
+/* The ways to use it are numbered, each in a circle of the day's color */
+#use-it {
+  counter-reset: way;
+}
+
+#use-it ~ h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--klods-space-3);
+  counter-increment: way;
+}
+
+#use-it ~ h3::before {
+  content: counter(way);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  border-radius: 50%;
+  background: var(--day);
+  color: var(--ink);
+  font-size: 0.8em;
+  font-weight: 800;
 }
 
 main h2 + :not(h3),
