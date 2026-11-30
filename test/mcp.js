@@ -78,7 +78,7 @@ test("the MCP tool gives several days in a row, across months", () => {
 });
 
 test("the MCP tool tells the model what was wrong with its arguments", () => {
-  for (const args of [{ date: "2027-02-30" }, { date: "tomorrow" }, { days: 0 }, { days: 32 }, { colour: "red" }]) {
+  for (const args of [{ date: "2027-02-30" }, { date: "next week" }, { days: 0 }, { days: 32 }, { colour: "red" }]) {
     const result = call(args);
     assert.equal(result.isError, true, JSON.stringify(args));
     assert.ok(result.content[0].text.length > 0);
@@ -125,7 +125,7 @@ test("the MCP resources hold a day's colors", () => {
 });
 
 test("the MCP server says when there's no such resource", () => {
-  for (const uri of ["daily-color://2027-02-30", "daily-color://tomorrow", "https://example.com", undefined]) {
+  for (const uri of ["daily-color://2027-02-30", "daily-color://next-week", "https://example.com", undefined]) {
     assert.equal(read(uri).error.code, -32002, uri);
   }
 });
@@ -171,13 +171,13 @@ test("the MCP server suggests prompt arguments as they're typed", () => {
   assert.deepEqual(completeFor(themePrompt, "mode", "d").result.completion.values, ["dark"]);
   assert.deepEqual(completeFor(themePrompt, "mode", "x").result.completion.values, []);
 
-  // Nothing typed: the coming days, starting today, no more than 100 at once
+  // Nothing typed: the named days, then the coming days from today
   const upcoming = completeFor(themePrompt, "date", "").result.completion;
-  const todayString = JSON.parse(read("daily-color://today").result.contents[0].text).date;
-  assert.equal(upcoming.values[0], todayString);
+  assert.deepEqual(upcoming.values.slice(0, 4), ["today", "tomorrow", "yesterday", "2026-06-15"]);
   assert.equal(upcoming.values.length, 100);
   assert.equal(upcoming.hasMore, true);
-  assert.equal(upcoming.total, 365);
+  assert.equal(upcoming.total, 3 + 365);
+  assert.deepEqual(completeFor(themePrompt, "date", "tom").result.completion.values, ["tomorrow"]);
 
   // Any month of any year, once it's typed
   const february = completeFor(themePrompt, "date", "2031-02").result.completion;
@@ -187,7 +187,7 @@ test("the MCP server suggests prompt arguments as they're typed", () => {
 });
 
 test("the MCP server suggests days for the resource template", () => {
-  assert.deepEqual(completeFor(dayTemplate, "date", "to").result.completion.values, ["today"]);
+  assert.deepEqual(completeFor(dayTemplate, "date", "to").result.completion.values, ["today", "tomorrow"]);
   assert.deepEqual(completeFor(dayTemplate, "date", "2031-12-3").result.completion.values, [
     "2031-12-30",
     "2031-12-31",
@@ -239,7 +239,11 @@ function aroundMidnight(...messages) {
 
 test("the MCP server tells subscribers when today's colors change at midnight", async () => {
   const [subscribed, unsubscribed] = await Promise.all([
-    aroundMidnight(request(1, "resources/subscribe", { uri: "daily-color://today" })),
+    aroundMidnight(
+      request(1, "resources/subscribe", { uri: "daily-color://today" }),
+      request(2, "resources/subscribe", { uri: "daily-color://tomorrow" }),
+      request(3, "resources/subscribe", { uri: "daily-color://2027-01-01" })
+    ),
     aroundMidnight(
       request(1, "resources/subscribe", { uri: "daily-color://today" }),
       request(2, "resources/unsubscribe", { uri: "daily-color://today" })
@@ -247,9 +251,11 @@ test("the MCP server tells subscribers when today's colors change at midnight", 
   ]);
 
   const updates = subscribed.filter((m) => m.method === "notifications/resources/updated");
-  assert.deepEqual(updates, [
-    { jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri: "daily-color://today" } },
-  ]);
+  // Tomorrow moves on too, but a fixed date never changes
+  assert.deepEqual(
+    updates.map((m) => m.params.uri),
+    ["daily-color://today", "daily-color://tomorrow"]
+  );
   const newDay = JSON.parse(subscribed.find((m) => m.id === 99).result.contents[0].text);
   assert.equal(newDay.date, "2027-01-01");
 
@@ -273,4 +279,27 @@ test("the MCP server says when params aren't an object", () => {
   }
   const result = mcp(request(1, "tools/call", { name: "get_daily_colors", arguments: null }))[0].result;
   assert.equal(result.structuredContent.days[0].date, "2026-06-15");
+});
+
+test("the MCP server knows today, tomorrow and yesterday", () => {
+  const colorOn = (day) => getDailyPalette(day).color;
+
+  const { days } = call({ date: "tomorrow", days: 2 }).structuredContent;
+  assert.deepEqual(
+    days.map((d) => [d.date, d.color]),
+    [
+      ["2026-06-16", colorOn(new Date(2026, 5, 16))],
+      ["2026-06-17", colorOn(new Date(2026, 5, 17))],
+    ]
+  );
+  assert.equal(call({ date: "Yesterday" }).structuredContent.days[0].date, "2026-06-14");
+  assert.equal(call({ date: " today " }).structuredContent.days[0].date, "2026-06-15");
+  assert.equal(call({ date: "constructor" }).isError, true);
+
+  assert.equal(JSON.parse(read("daily-color://tomorrow").result.contents[0].text).date, "2026-06-16");
+
+  const theme = (date) =>
+    mcp(request(1, "prompts/get", { name: "theme_from_daily_color", arguments: { date } }))[0].result.messages;
+  assert.match(theme("tomorrow")[0].content.text, /2026-06-16/);
+  assert.match(theme("today")[0].content.text, /2026-06-15/);
 });

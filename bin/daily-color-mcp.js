@@ -56,6 +56,11 @@ const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
 const RESOURCE_NOT_FOUND = -32002; // MCP's own code, for resources/read
 
+// Days that can be named instead of written as a date, and how far they are from today
+const NAMED_DAYS = { today: 0, tomorrow: 1, yesterday: -1 };
+const NAMED_DAYS_PATTERN = Object.keys(NAMED_DAYS).join("|");
+const DATE_HELP = "YYYY-MM-DD, or today, tomorrow or yesterday";
+
 const HEX = { type: "string", pattern: "^#[0-9a-f]{6}$" };
 const PAIR = { type: "array", items: HEX, minItems: 2, maxItems: 2 };
 
@@ -95,8 +100,8 @@ const TOOLS = [
       properties: {
         date: {
           type: "string",
-          pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-          description: "The day, as YYYY-MM-DD. Leave it out for today.",
+          pattern: `^(\\d{4}-\\d{2}-\\d{2}|${NAMED_DAYS_PATTERN})$`,
+          description: `The day, as ${DATE_HELP}. Leave it out for today.`,
         },
         days: {
           type: "integer",
@@ -151,10 +156,16 @@ function today() {
 // 2027-02-30, would roll over into the next month, and Date reads years 0 to
 // 99 as 1900 to 1999, so the day has to come back as it went in.
 function parseDate(value) {
-  const m = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const name = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (Object.hasOwn(NAMED_DAYS, name)) {
+    const start = today();
+    return new Date(start.getFullYear(), start.getMonth(), start.getDate() + NAMED_DAYS[name]);
+  }
+
+  const m = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   const day = m && new Date(+m[1], +m[2] - 1, +m[3]);
   if (!day || day.getFullYear() !== +m[1] || day.getMonth() !== +m[2] - 1) {
-    throw new ArgumentError(`"${value}" isn't a date like 2027-01-01`);
+    throw new ArgumentError(`"${value}" isn't a date like 2027-01-01, or today, tomorrow or yesterday`);
   }
   return day;
 }
@@ -198,7 +209,7 @@ const RESOURCE_TEMPLATES = [
     uriTemplate: "daily-color://{date}",
     name: "day",
     title: "A day's colors",
-    description: "The color for a date (YYYY-MM-DD) and the colors that go with it",
+    description: `The color for a day (${DATE_HELP}) and the colors that go with it`,
     mimeType: "application/json",
   },
 ];
@@ -208,7 +219,7 @@ function resourceDay(uri) {
   const m = /^daily-color:\/\/(.+)$/.exec(uri ?? "");
   try {
     if (!m) throw new ArgumentError(`There's no resource at ${uri}`);
-    return m[1] === "today" ? today() : parseDate(m[1]);
+    return parseDate(m[1]);
   } catch (error) {
     if (error instanceof ArgumentError) throw rpcError(RESOURCE_NOT_FOUND, error.message);
     throw error;
@@ -220,8 +231,8 @@ function readResource({ uri } = {}) {
   return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(colors, null, 2) }] };
 }
 
-// Subscriptions. Only daily-color://today ever changes, but subscribing to
-// a particular day is allowed too: it just never sends anything.
+// Subscriptions. Only today, tomorrow and yesterday ever change, but
+// subscribing to a particular date is allowed too: it just never sends anything.
 const subscriptions = new Set();
 
 function subscribe({ uri } = {}) {
@@ -249,8 +260,11 @@ function watchTheDate() {
       const day = formatDate(today());
       if (day !== lastDay) {
         lastDay = day;
-        if (subscriptions.has("daily-color://today")) {
-          send({ jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri: "daily-color://today" } });
+        // Today, tomorrow and yesterday all move on a day
+        for (const name of Object.keys(NAMED_DAYS)) {
+          const uri = `daily-color://${name}`;
+          if (subscriptions.has(uri))
+            send({ jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri } });
         }
       }
       watchTheDate();
@@ -268,7 +282,7 @@ const PROMPTS = [
     description:
       "Make a website color theme, as CSS custom properties, from a day's color and the colors that go with it",
     arguments: [
-      { name: "date", description: "The day, as YYYY-MM-DD. Leave it out for today.", required: false },
+      { name: "date", description: `The day, as ${DATE_HELP}. Leave it out for today.`, required: false },
       { name: "mode", description: '"light", "dark", or leave it out for both', required: false },
     ],
   },
@@ -349,6 +363,7 @@ const METHODS = {
     serverInfo: { name: "daily-color", title: "Daily color", version, icons: [icon()] },
     instructions:
       "Look up the color of any day, and the colors that go with it, with get_daily_colors. " +
+      "Dates can be YYYY-MM-DD, or today, tomorrow or yesterday. " +
       "The same colors are resources at daily-color://YYYY-MM-DD and daily-color://today.",
   }),
   ping: () => ({}),
@@ -398,9 +413,9 @@ function getCompletions({ ref = {}, argument = {} } = {}) {
 
   if (ref.type === "ref/prompt" && ref.name === "theme_from_daily_color") {
     if (name === "mode") return complete(["light", "dark"], value);
-    if (name === "date") return complete(dateSuggestions(value), value);
+    if (name === "date") return complete([...Object.keys(NAMED_DAYS), ...dateSuggestions(value)], value);
   } else if (ref.type === "ref/resource" && ref.uri === "daily-color://{date}") {
-    if (name === "date") return complete(["today", ...dateSuggestions(value)], value);
+    if (name === "date") return complete([...Object.keys(NAMED_DAYS), ...dateSuggestions(value)], value);
   } else {
     throw rpcError(INVALID_PARAMS, `Nothing to complete for ${ref.name ?? ref.uri}`);
   }

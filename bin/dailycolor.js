@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { getDailyPalette } from "../index.js";
 
-const HELP = `Usage: dailycolor [colors...] [--date YYYY-MM-DD]
+const HELP = `Usage: dailycolor [colors...] [--date YYYY-MM-DD|today|tomorrow|yesterday]
 
 Prints today's color as a hex code. Name other colors to print the ones that
 go with it instead.
@@ -20,13 +20,14 @@ Colors:
   all                   all of the above, labeled
 
 Options:
-  -d, --date <date>     another day, like 2027-01-01
+  -d, --date <date>     another day, like 2027-01-01, tomorrow or yesterday
   -h, --help            show this help
   -v, --version         show the version number
 
 Examples:
   dailycolor
   dailycolor complementary
+  dailycolor --date tomorrow
   dailycolor all --date 2027-01-01`;
 
 // "split-complementary" on the command line, splitComplementary in the palette
@@ -39,6 +40,9 @@ const NAMES = {
   triadic: "triadic",
   tetradic: "tetradic",
 };
+
+// Days that can be named instead of written as a date, and how far they are from today
+const NAMED_DAYS = { today: 0, tomorrow: 1, yesterday: -1 };
 
 function fail(message) {
   console.error(`dailycolor: ${message}\nRun "dailycolor --help" to see what it can do.`);
@@ -72,10 +76,16 @@ for (let i = 0; i < args.length; i++) {
 
 // A day where you are, not UTC midnight
 function parseDate(value) {
+  const name = (value || "").trim().toLowerCase();
+  if (Object.hasOwn(NAMED_DAYS, name)) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + NAMED_DAYS[name]);
+  }
+
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
   const day = m && new Date(+m[1], +m[2] - 1, +m[3]);
   if (!day || day.getFullYear() !== +m[1] || day.getMonth() !== +m[2] - 1)
-    fail(`"${value ?? ""}" isn't a date like 2027-01-01`);
+    fail(`"${value ?? ""}" isn't a date like 2027-01-01, or today, tomorrow or yesterday`);
   return day;
 }
 
