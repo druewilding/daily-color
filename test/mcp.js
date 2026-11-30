@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createInterface } from "node:readline";
 import { test } from "node:test";
 
 import { getDailyPalette } from "../index.js";
@@ -24,7 +25,12 @@ test("the MCP server introduces itself and agrees a protocol version", () => {
   const { version } = JSON.parse(readFileSync("package.json", "utf8"));
   assert.equal(reply.id, 1);
   assert.equal(reply.result.protocolVersion, "2025-06-18");
-  assert.deepEqual(reply.result.capabilities, { tools: {}, resources: {}, prompts: {} });
+  assert.deepEqual(reply.result.capabilities, {
+    tools: {},
+    resources: { subscribe: true },
+    prompts: {},
+    completions: {},
+  });
   assert.deepEqual(reply.result.serverInfo, { name: "daily-color", title: "Daily color", version });
 
   const [future] = mcp(request(1, "initialize", { protocolVersion: "2099-01-01" }));
@@ -75,7 +81,7 @@ test("the MCP server answers ping, ignores notifications, and reports protocol e
     { jsonrpc: "2.0", method: "notifications/initialized" },
     request(1, "ping"),
     "not json",
-    request(2, "completion/complete"),
+    request(2, "sampling/createMessage"),
     request(3, "tools/call", { name: "get_weather" })
   );
   assert.deepEqual(replies[0], { jsonrpc: "2.0", id: 1, result: {} });
@@ -145,4 +151,93 @@ test("the MCP prompt asks for a theme, with the day's colors attached", () => {
   assert.equal(get({ date: "2027-02-30" }).error.code, -32602);
   assert.equal(get({ mode: "sepia" }).error.code, -32602);
   assert.equal(mcp(request(1, "prompts/get", { name: "poem" }))[0].error.code, -32602);
+});
+
+const completeFor = (ref, name, value) => mcp(request(1, "completion/complete", { ref, argument: { name, value } }))[0];
+const themePrompt = { type: "ref/prompt", name: "theme_from_daily_color" };
+const dayTemplate = { type: "ref/resource", uri: "daily-color://{date}" };
+
+test("the MCP server suggests prompt arguments as they're typed", () => {
+  assert.deepEqual(completeFor(themePrompt, "mode", "").result.completion.values, ["light", "dark"]);
+  assert.deepEqual(completeFor(themePrompt, "mode", "d").result.completion.values, ["dark"]);
+  assert.deepEqual(completeFor(themePrompt, "mode", "x").result.completion.values, []);
+
+  // Nothing typed: the coming days, starting today, no more than 100 at once
+  const upcoming = completeFor(themePrompt, "date", "").result.completion;
+  const todayString = JSON.parse(read("daily-color://today").result.contents[0].text).date;
+  assert.equal(upcoming.values[0], todayString);
+  assert.equal(upcoming.values.length, 100);
+  assert.equal(upcoming.hasMore, true);
+  assert.equal(upcoming.total, 365);
+
+  // Any month of any year, once it's typed
+  const february = completeFor(themePrompt, "date", "2031-02").result.completion;
+  assert.equal(february.values.length, 28);
+  assert.equal(february.values[0], "2031-02-01");
+  assert.equal(february.hasMore, false);
+});
+
+test("the MCP server suggests days for the resource template", () => {
+  assert.deepEqual(completeFor(dayTemplate, "date", "to").result.completion.values, ["today"]);
+  assert.deepEqual(completeFor(dayTemplate, "date", "2031-12-3").result.completion.values, [
+    "2031-12-30",
+    "2031-12-31",
+  ]);
+  assert.equal(completeFor({ type: "ref/prompt", name: "poem" }, "date", "").error.code, -32602);
+});
+
+test("the MCP server lets clients subscribe to resources that exist", () => {
+  const replies = mcp(
+    request(1, "resources/subscribe", { uri: "daily-color://today" }),
+    request(2, "resources/subscribe", { uri: "daily-color://2027-01-01" }),
+    request(3, "resources/subscribe", { uri: "daily-color://2027-02-30" }),
+    request(4, "resources/unsubscribe", { uri: "daily-color://today" })
+  );
+  assert.deepEqual(replies[0].result, {});
+  assert.deepEqual(replies[1].result, {});
+  assert.equal(replies[2].error.code, -32002);
+  assert.deepEqual(replies[3].result, {});
+});
+
+// Starts the server just before midnight on New Year's Eve, keeps it running,
+// and gives back everything it sends in the first two seconds
+function aroundMidnight(...messages) {
+  const server = spawn("node", ["bin/daily-color-mcp.js"], {
+    env: { ...process.env, DAILY_COLOR_MCP_NOW: "2026-12-31T23:59:59.500" }, // local time
+  });
+  const received = [];
+  createInterface({ input: server.stdout }).on("line", (line) => {
+    const message = JSON.parse(line);
+    received.push(message);
+    // Once the day changes, ask what today is now
+    if (message.method === "notifications/resources/updated") {
+      server.stdin.write(JSON.stringify(request(99, "resources/read", { uri: message.params.uri })) + "\n");
+    }
+  });
+  for (const message of messages) server.stdin.write(JSON.stringify(message) + "\n");
+  return new Promise((resolve) =>
+    setTimeout(() => {
+      server.stdin.end();
+      resolve(received);
+    }, 2000)
+  );
+}
+
+test("the MCP server tells subscribers when today's colors change at midnight", async () => {
+  const [subscribed, unsubscribed] = await Promise.all([
+    aroundMidnight(request(1, "resources/subscribe", { uri: "daily-color://today" })),
+    aroundMidnight(
+      request(1, "resources/subscribe", { uri: "daily-color://today" }),
+      request(2, "resources/unsubscribe", { uri: "daily-color://today" })
+    ),
+  ]);
+
+  const updates = subscribed.filter((m) => m.method === "notifications/resources/updated");
+  assert.deepEqual(updates, [
+    { jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri: "daily-color://today" } },
+  ]);
+  const newDay = JSON.parse(subscribed.find((m) => m.id === 99).result.contents[0].text);
+  assert.equal(newDay.date, "2027-01-01");
+
+  assert.equal(unsubscribed.filter((m) => m.method).length, 0);
 });

@@ -22,6 +22,14 @@
 //     the model, like attaching a file. Here, daily-color://2027-01-01.
 //   - Prompts are for the user: ready-made requests they pick from a menu,
 //     often as a slash command. Here, a theme made from the day's colors.
+//
+// Most messages are requests from the client with a reply from us. Two
+// things here go further:
+//   - Subscriptions: the client can subscribe to a resource, and we send it
+//     a notification when that resource changes. daily-color://today changes
+//     at midnight.
+//   - Completions: while the user types a prompt argument or fills in a
+//     resource template, the client can ask us for suggestions.
 
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -35,6 +43,11 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const MAX_DAYS = 31;
+const MAX_COMPLETIONS = 100; // the most the protocol allows in one reply
+
+// The tests set this to see what happens at midnight without waiting for it
+const CLOCK_OFFSET = process.env.DAILY_COLOR_MCP_NOW ? new Date(process.env.DAILY_COLOR_MCP_NOW) - Date.now() : 0;
+const now = () => new Date(Date.now() + CLOCK_OFFSET);
 
 // Standard JSON-RPC error codes
 const PARSE_ERROR = -32700;
@@ -130,8 +143,8 @@ function getDailyColors({ date, days = 1, ...rest } = {}) {
 
 // "Today" is the day where this server runs, which is where its user is
 function today() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const time = now();
+  return new Date(time.getFullYear(), time.getMonth(), time.getDate());
 }
 
 // A day where you are, not UTC midnight
@@ -186,16 +199,61 @@ const RESOURCE_TEMPLATES = [
   },
 ];
 
-function readResource({ uri } = {}) {
+// The day a resource URI is for, or a RESOURCE_NOT_FOUND error
+function resourceDay(uri) {
   const m = /^daily-color:\/\/(.+)$/.exec(uri ?? "");
   try {
     if (!m) throw new ArgumentError(`There's no resource at ${uri}`);
-    const colors = colorsFor(m[1] === "today" ? today() : parseDate(m[1]));
-    return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(colors, null, 2) }] };
+    return m[1] === "today" ? today() : parseDate(m[1]);
   } catch (error) {
     if (error instanceof ArgumentError) throw rpcError(RESOURCE_NOT_FOUND, error.message);
     throw error;
   }
+}
+
+function readResource({ uri } = {}) {
+  const colors = colorsFor(resourceDay(uri));
+  return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(colors, null, 2) }] };
+}
+
+// Subscriptions. Only daily-color://today ever changes, but subscribing to
+// a particular day is allowed too: it just never sends anything.
+const subscriptions = new Set();
+
+function subscribe({ uri } = {}) {
+  resourceDay(uri); // so a URI that doesn't exist is an error
+  subscriptions.add(uri);
+  return {};
+}
+
+function unsubscribe({ uri } = {}) {
+  subscriptions.delete(uri);
+  return {};
+}
+
+// Wakes up at midnight, and tells the client today's colors have changed if
+// it subscribed to them. Timers can wake a little early, and a computer that
+// sleeps can make them late, so it checks the date when it wakes, and never
+// sleeps more than an hour at a time.
+let lastDay = formatDate(today());
+
+function watchTheDate() {
+  const time = now();
+  const midnight = new Date(time.getFullYear(), time.getMonth(), time.getDate() + 1);
+  const timer = setTimeout(
+    () => {
+      const day = formatDate(today());
+      if (day !== lastDay) {
+        lastDay = day;
+        if (subscriptions.has("daily-color://today")) {
+          send({ jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri: "daily-color://today" } });
+        }
+      }
+      watchTheDate();
+    },
+    Math.min(midnight - time + 10, 60 * 60 * 1000)
+  );
+  timer.unref(); // so the server still stops when the client goes away
 }
 
 // Prompts. Their arguments are always strings, filled in by the user.
@@ -266,7 +324,7 @@ function getPrompt({ name, arguments: args = {} } = {}) {
 const METHODS = {
   initialize: ({ protocolVersion } = {}) => ({
     protocolVersion: PROTOCOL_VERSIONS.includes(protocolVersion) ? protocolVersion : PROTOCOL_VERSIONS[0],
-    capabilities: { tools: {}, resources: {}, prompts: {} },
+    capabilities: { tools: {}, resources: { subscribe: true }, prompts: {}, completions: {} },
     serverInfo: { name: "daily-color", title: "Daily color", version },
     instructions:
       "Look up the color of any day, and the colors that go with it, with get_daily_colors. " +
@@ -278,9 +336,55 @@ const METHODS = {
   "resources/list": () => ({ resources: RESOURCES }),
   "resources/templates/list": () => ({ resourceTemplates: RESOURCE_TEMPLATES }),
   "resources/read": readResource,
+  "resources/subscribe": subscribe,
+  "resources/unsubscribe": unsubscribe,
   "prompts/list": () => ({ prompts: PROMPTS }),
   "prompts/get": getPrompt,
+  "completion/complete": getCompletions,
 };
+
+// Completions. The client tells us what the user has typed so far, and we
+// suggest whole values that start with it.
+const complete = (values, typed) => {
+  const matches = [...new Set(values)].filter((value) => value.startsWith(typed));
+  return {
+    completion: {
+      values: matches.slice(0, MAX_COMPLETIONS),
+      total: matches.length,
+      hasMore: matches.length > MAX_COMPLETIONS,
+    },
+  };
+};
+
+// The coming year, and once a year is typed, every day of that year too
+function dateSuggestions(typed) {
+  const start = today();
+  const days = Array.from(
+    { length: 365 },
+    (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+  );
+  const year = /^\d{4}/.exec(typed);
+  if (year) {
+    for (let day = new Date(+year[0], 0, 1); day.getFullYear() === +year[0]; day.setDate(day.getDate() + 1)) {
+      days.push(new Date(day));
+    }
+  }
+  return days.map(formatDate);
+}
+
+function getCompletions({ ref = {}, argument = {} } = {}) {
+  const { name, value = "" } = argument;
+
+  if (ref.type === "ref/prompt" && ref.name === "theme_from_daily_color") {
+    if (name === "mode") return complete(["light", "dark"], value);
+    if (name === "date") return complete(dateSuggestions(value), value);
+  } else if (ref.type === "ref/resource" && ref.uri === "daily-color://{date}") {
+    if (name === "date") return complete(["today", ...dateSuggestions(value)], value);
+  } else {
+    throw rpcError(INVALID_PARAMS, `Nothing to complete for ${ref.name ?? ref.uri}`);
+  }
+  return complete([], value); // an argument we have no suggestions for
+}
 
 function rpcError(code, message) {
   return Object.assign(new Error(message), { code });
@@ -326,4 +430,5 @@ lines.on("line", (line) => {
   }
   send(handle(message));
 });
+watchTheDate();
 console.error(`daily-color MCP server ${version} is running on stdio`);
