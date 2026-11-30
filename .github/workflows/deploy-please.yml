@@ -10,6 +10,9 @@ on:
     branches: [main]
   release:
     types: [created]
+  # GitHub can start scheduled runs late when it's busy, and turns them off in
+  # a public repo after 60 days with no activity. If the pictures stop
+  # changing, turn this workflow back on in the Actions tab.
   schedule:
     - cron: "7 0 * * *" # just after midnight UTC
   workflow_dispatch:

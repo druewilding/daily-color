@@ -6,19 +6,21 @@ import { test } from "node:test";
 
 import { getDailyPalette } from "../index.js";
 
+// The servers' clock is set to midday on a fixed day, so "today" is the same
+// for every server and every test, even when the tests run over midnight
+const NOW = "2026-06-15T12:00:00"; // local time
+const today = () => new Date(2026, 5, 15);
+
 // Sends messages to the MCP server, one per line, and gives back its replies
 function mcp(...messages) {
   const input = messages.map((m) => (typeof m === "string" ? m : JSON.stringify(m))).join("\n") + "\n";
-  const { stdout } = spawnSync("node", ["bin/daily-color-mcp.js"], { input, encoding: "utf8" });
+  const env = { ...process.env, DAILY_COLOR_MCP_NOW: NOW };
+  const { stdout } = spawnSync("node", ["bin/daily-color-mcp.js"], { input, encoding: "utf8", env });
   return stdout.trim().split("\n").filter(Boolean).map(JSON.parse);
 }
 
 const request = (id, method, params) => ({ jsonrpc: "2.0", id, method, params });
 const call = (args) => mcp(request(1, "tools/call", { name: "get_daily_colors", arguments: args }))[0].result;
-const today = () => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-};
 
 test("the MCP server introduces itself and agrees a protocol version", () => {
   const [reply] = mcp(request(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {} }));
@@ -207,7 +209,9 @@ test("the MCP server lets clients subscribe to resources that exist", () => {
 });
 
 // Starts the server just before midnight on New Year's Eve, keeps it running,
-// and gives back everything it sends in the first two seconds
+// and gives back everything it sends in the next second and a half. The
+// clock starts when the server does, so the wait starts when it says it's
+// running, however long Node takes to get going.
 function aroundMidnight(...messages) {
   const server = spawn("node", ["bin/daily-color-mcp.js"], {
     env: { ...process.env, DAILY_COLOR_MCP_NOW: "2026-12-31T23:59:59.500" }, // local time
@@ -222,12 +226,15 @@ function aroundMidnight(...messages) {
     }
   });
   for (const message of messages) server.stdin.write(JSON.stringify(message) + "\n");
-  return new Promise((resolve) =>
-    setTimeout(() => {
-      server.stdin.end();
-      resolve(received);
-    }, 2000)
-  );
+  return new Promise((resolve) => {
+    createInterface({ input: server.stderr }).on("line", (line) => {
+      if (!line.includes("running on stdio")) return;
+      setTimeout(() => {
+        server.stdin.end();
+        resolve(received);
+      }, 1500);
+    });
+  });
 }
 
 test("the MCP server tells subscribers when today's colors change at midnight", async () => {
@@ -247,4 +254,23 @@ test("the MCP server tells subscribers when today's colors change at midnight", 
   assert.equal(newDay.date, "2027-01-01");
 
   assert.equal(unsubscribed.filter((m) => m.method).length, 0);
+});
+
+test("the MCP server reads a blank prompt argument as left out", () => {
+  const [reply] = mcp(request(1, "prompts/get", { name: "theme_from_daily_color", arguments: { date: "", mode: "" } }));
+  assert.match(reply.result.messages[0].content.text, /2026-06-15/);
+  assert.match(reply.result.messages[0].content.text, /prefers-color-scheme: dark/);
+});
+
+test("the MCP server doesn't mistake years 0 to 99 for 1900 to 1999", () => {
+  assert.equal(call({ date: "0050-06-01" }).isError, true);
+  assert.equal(read("daily-color://0050-06-01").error.code, -32002);
+});
+
+test("the MCP server says when params aren't an object", () => {
+  for (const params of [null, "today", [1]]) {
+    assert.equal(mcp({ jsonrpc: "2.0", id: 1, method: "resources/read", params })[0].error.code, -32602);
+  }
+  const result = mcp(request(1, "tools/call", { name: "get_daily_colors", arguments: null }))[0].result;
+  assert.equal(result.structuredContent.days[0].date, "2026-06-15");
 });

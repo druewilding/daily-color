@@ -74,7 +74,8 @@ for (let i = 0; i < args.length; i++) {
 function parseDate(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
   const day = m && new Date(+m[1], +m[2] - 1, +m[3]);
-  if (!day || day.getMonth() !== +m[2] - 1) fail(`"${value ?? ""}" isn't a date like 2027-01-01`);
+  if (!day || day.getFullYear() !== +m[1] || day.getMonth() !== +m[2] - 1)
+    fail(`"${value ?? ""}" isn't a date like 2027-01-01`);
   return day;
 }
 

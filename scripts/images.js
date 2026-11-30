@@ -20,21 +20,29 @@
 //
 // It draws them with headless Chrome. Set CHROME to use another browser.
 
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { getDailyPalette } from "../index.js";
+// The same build the pages use, so the pictures always match what they show
+import { getDailyPalette } from "../dist/daily-color.js";
 
 const root = new URL("..", import.meta.url);
 
 const dateArg = process.argv[process.argv.indexOf("--date") + 1];
 const m = process.argv.includes("--date") && /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateArg ?? "");
-if (process.argv.includes("--date") && !m) throw new Error(`"${dateArg}" isn't a date like 2027-01-01`);
 const now = new Date();
 const today = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+// A day that doesn't exist rolls over into the next month, and Date reads
+// years 0 to 99 as 1900 to 1999, so the day has to come back as it went in
+if (
+  process.argv.includes("--date") &&
+  (!m || today.getFullYear() !== +m[1] || today.getMonth() !== +m[2] - 1 || today.getDate() !== +m[3])
+) {
+  throw new Error(`"${dateArg}" isn't a date like 2027-01-01`);
+}
 const pad = (n) => String(n).padStart(2, "0");
 const date = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 const { color, contrast } = getDailyPalette(today);
@@ -106,6 +114,8 @@ const dir = mkdtempSync(join(tmpdir(), "daily-color-images-"));
 try {
   for (const { file, width, height, body } of IMAGES) {
     const html = join(dir, file.replace(".png", ".html"));
+    const png = fileURLToPath(new URL(file, root));
+    rmSync(png, { force: true }); // so yesterday's can't pass for today's
     writeFileSync(
       html,
       `<!doctype html><meta charset="utf-8" />
@@ -115,7 +125,7 @@ try {
       </style>
       ${body}`
     );
-    execFileSync(
+    const run = spawnSync(
       chrome,
       [
         "--headless=new",
@@ -128,11 +138,17 @@ try {
         // Gives fonts time to arrive before the picture is taken
         "--virtual-time-budget=10000",
         `--user-data-dir=${join(dir, "profile")}`,
-        `--screenshot=${fileURLToPath(new URL(file, root))}`,
+        `--screenshot=${png}`,
         pathToFileURL(html).href,
       ],
-      { stdio: "ignore" }
+      { encoding: "utf8" }
     );
+    // Chrome can finish happily without taking the picture, and the site
+    // shouldn't deploy without it. Its output is mostly noise, so it's only
+    // shown when something went wrong.
+    if (run.error || !existsSync(png)) {
+      throw new Error(`Chrome didn't make ${file}\n${run.error ?? ""}${run.stderr ?? ""}`);
+    }
     console.log(`${file}: ${color} for ${date}`);
   }
 } finally {

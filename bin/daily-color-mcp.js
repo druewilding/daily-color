@@ -147,11 +147,15 @@ function today() {
   return new Date(time.getFullYear(), time.getMonth(), time.getDate());
 }
 
-// A day where you are, not UTC midnight
+// A day where you are, not UTC midnight. A day that doesn't exist, like
+// 2027-02-30, would roll over into the next month, and Date reads years 0 to
+// 99 as 1900 to 1999, so the day has to come back as it went in.
 function parseDate(value) {
   const m = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   const day = m && new Date(+m[1], +m[2] - 1, +m[3]);
-  if (!day || day.getMonth() !== +m[2] - 1) throw new ArgumentError(`"${value}" isn't a date like 2027-01-01`);
+  if (!day || day.getFullYear() !== +m[1] || day.getMonth() !== +m[2] - 1) {
+    throw new ArgumentError(`"${value}" isn't a date like 2027-01-01`);
+  }
   return day;
 }
 
@@ -163,7 +167,7 @@ function formatDate(day) {
 function callTool({ name, arguments: args } = {}) {
   if (name !== "get_daily_colors") throw rpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
   try {
-    const structured = getDailyColors(args);
+    const structured = getDailyColors(args ?? {});
     return {
       // Clients that don't read structuredContent still get the same thing as text
       content: [{ type: "text", text: JSON.stringify(structured, null, 2) }],
@@ -276,14 +280,16 @@ const MODES = {
   both: "a light theme, and a dark one inside @media (prefers-color-scheme: dark)",
 };
 
-function getPrompt({ name, arguments: args = {} } = {}) {
+function getPrompt({ name, arguments: args } = {}) {
   if (name !== "theme_from_daily_color") throw rpcError(INVALID_PARAMS, `Unknown prompt: ${name}`);
-  const { date, mode = "both" } = args;
+  // Apps often send "" for an argument the user left blank
+  const date = args?.date || undefined;
+  const mode = args?.mode || "both";
   if (!MODES[mode]) throw rpcError(INVALID_PARAMS, '"mode" must be "light" or "dark", or left out for both');
 
   let day;
   try {
-    day = date ? parseDate(date) : today();
+    day = date === undefined ? today() : parseDate(date);
   } catch (error) {
     throw error instanceof ArgumentError ? rpcError(INVALID_PARAMS, error.message) : error;
   }
@@ -421,6 +427,9 @@ function handle(message) {
   try {
     const run = METHODS[method];
     if (!run) throw rpcError(METHOD_NOT_FOUND, `Unknown method: ${method}`);
+    if (params !== undefined && (params === null || typeof params !== "object" || Array.isArray(params))) {
+      throw rpcError(INVALID_PARAMS, "params must be an object");
+    }
     return { jsonrpc: "2.0", id, result: run(params) };
   } catch (error) {
     const code = error.code ?? -32603; // Internal error
