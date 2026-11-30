@@ -233,6 +233,49 @@ dailycolor triadic analogous
 dailycolor all --date 2027-01-01
 dailycolor --help</code></pre>
 
+      <h3>In your AI assistant</h3>
+      <p>
+        Daily Color comes with an <a href="https://modelcontextprotocol.io">MCP</a> server, so an AI assistant like
+        Claude can look up the color of any day and the colors that go with it. It runs on your own computer, so it
+        needs <a href="https://nodejs.org">Node.js</a>, and “today” is today where you are.
+      </p>
+      <p>In Claude Code, run:</p>
+      <pre><code>claude mcp add daily-color -- npx -y -p daily-color daily-color-mcp</code></pre>
+      <p>
+        In Claude Desktop, go to Settings, then Developer, then Edit Config, and add it to
+        <code>claude_desktop_config.json</code>. Cursor takes the same thing in <code>~/.cursor/mcp.json</code>:
+      </p>
+      <pre><code>{
+  "mcpServers": {
+    "daily-color": {
+      "command": "npx",
+      "args": ["-y", "-p", "daily-color", "daily-color-mcp"]
+    }
+  }
+}</code></pre>
+      <p>In VS Code, add it to <code>.vscode/mcp.json</code>:</p>
+      <pre><code>{
+  "servers": {
+    "daily-color": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "-p", "daily-color", "daily-color-mcp"]
+    }
+  }
+}</code></pre>
+      <p>Restart the app, then ask something like:</p>
+      <ul>
+        <li>What's today's color, and what goes with it?</li>
+        <li>Give me the colors for next week.</li>
+        <li>What color was my birthday this year?</li>
+      </ul>
+      <p>
+        There's also a ready-made prompt, <code>theme_from_daily_color</code>, that makes a website color theme from a
+        day's colors. In Claude Code it's the <code>/mcp__daily-color__theme_from_daily_color</code> command. And you
+        can attach a day's colors to a conversation yourself, as <code>daily-color://today</code> or
+        <code>daily-color://2027-01-01</code>.
+      </p>
+
       <h3>On this page</h3>
       <p>
         Add a date to the address to see that day, like

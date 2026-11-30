@@ -112,12 +112,26 @@ In Claude Code:
 claude mcp add daily-color -- npx -y -p daily-color daily-color-mcp
 ```
 
-In apps that are set up with JSON, like Claude Desktop, Cursor or VS Code:
+In Claude Desktop (Settings → Developer → Edit Config) or Cursor (`~/.cursor/mcp.json`):
 
 ```json
 {
   "mcpServers": {
     "daily-color": {
+      "command": "npx",
+      "args": ["-y", "-p", "daily-color", "daily-color-mcp"]
+    }
+  }
+}
+```
+
+In VS Code (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "daily-color": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "-p", "daily-color", "daily-color-mcp"]
     }
