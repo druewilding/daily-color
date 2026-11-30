@@ -158,6 +158,8 @@ And if you want to see the coming colors for the next month you can see them on 
 
 There's also a wallpaper for your computer, in the day's color and the colors that go with it, on [www.druewilding.com/daily-color/wallpaper](https://www.druewilding.com/daily-color/wallpaper). It's different every day. Add `?plain` to the address to leave the label off. To have it change by itself, open it in an app that shows a web page as your desktop, like [Plash](https://sindresorhus.com/plash) on a Mac. Left open, it turns over at midnight.
 
+On a Mac, `npm run wallpaper` makes it into a picture for each of your screens and sets it as your wallpaper, which also puts it on the lock screen. `npm run wallpaper -- --install` does that every night just after midnight, and `npm run wallpaper -- --uninstall` stops it. The pictures are kept in `~/Pictures/Daily Color` for 30 days.
+
 ## Development
 
 Install dependencies:

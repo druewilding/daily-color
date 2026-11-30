@@ -43,6 +43,7 @@
     "package:lint": "npx npm-package-json-lint .",
     "prepublishOnly": "npm run webpack",
     "test": "node --test \"test/*.js\"",
+    "wallpaper": "node scripts/wallpaper.js",
     "webpack": "npx webpack"
   },
   "devDependencies": {
