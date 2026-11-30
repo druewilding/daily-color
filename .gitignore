@@ -1,4 +1,6 @@
 node_modules
 
-# Made by scripts/og-image.js when the site deploys
+# Made by scripts/images.js when the site deploys
 og-image.png
+apple-touch-icon.png
+icon-*.png

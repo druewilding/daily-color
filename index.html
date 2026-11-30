@@ -17,12 +17,18 @@
       content="A different color for every day of the year, the same for everyone in the world, and the colors that go with it."
     />
     <meta property="og:url" content="https://www.druewilding.com/daily-color/" />
-    <!-- Made every day by scripts/og-image.js, which also puts the date on the address -->
+    <!-- Made every day by scripts/images.js, which also puts the date on the address -->
     <meta property="og:image" content="https://www.druewilding.com/daily-color/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Today's color, with its hex code" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- A dot of the day's color: gray until the page colors it, and the
+         deployed site's copy is made in that day's color every night -->
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <!-- Home screen icons, made every day by scripts/images.js -->
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -51,6 +57,13 @@
       document.documentElement.style.setProperty("--ink", palette.contrast);
       document.querySelector('meta[name="theme-color"]').content = hex;
       document.title = hex + " · Daily Color";
+      document.querySelector('link[rel="icon"]').href = dot(hex, palette.contrast);
+
+      // The tab's icon: a dot of the color, with a faint ring so a pale one still shows
+      function dot(color, ink) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14.5" fill="${color}" stroke="${ink}" stroke-opacity="0.35" stroke-width="2"/></svg>`;
+        return "data:image/svg+xml," + encodeURIComponent(svg);
+      }
 
       // ?date=YYYY-MM-DD, read as a day where you are (not as UTC midnight)
       function dateFromUrl() {

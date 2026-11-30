@@ -31,7 +31,14 @@ test("the MCP server introduces itself and agrees a protocol version", () => {
     prompts: {},
     completions: {},
   });
-  assert.deepEqual(reply.result.serverInfo, { name: "daily-color", title: "Daily color", version });
+  const { icons, ...info } = reply.result.serverInfo;
+  assert.deepEqual(info, { name: "daily-color", title: "Daily color", version });
+
+  // Its icon is a dot of today's color
+  assert.equal(icons.length, 1);
+  assert.equal(icons[0].mimeType, "image/svg+xml");
+  const svg = Buffer.from(icons[0].src.replace("data:image/svg+xml;base64,", ""), "base64").toString();
+  assert.match(svg, new RegExp(`<circle [^>]*fill="${getDailyPalette(today()).color}"`));
 
   const [future] = mcp(request(1, "initialize", { protocolVersion: "2099-01-01" }));
   assert.match(future.result.protocolVersion, /^\d{4}-\d{2}-\d{2}$/);

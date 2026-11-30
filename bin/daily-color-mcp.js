@@ -321,11 +321,26 @@ function getPrompt({ name, arguments: args = {} } = {}) {
   };
 }
 
+// The server's icon, for apps that show one: a dot of today's color, with a
+// faint ring so a pale one still shows. It's sent as a data: URI, so there's
+// nothing to host.
+function icon() {
+  const { color, contrast } = getDailyPalette(today());
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14.5" ' +
+    `fill="${color}" stroke="${contrast}" stroke-opacity="0.35" stroke-width="2"/></svg>`;
+  return {
+    src: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    mimeType: "image/svg+xml",
+    sizes: ["any"],
+  };
+}
+
 const METHODS = {
   initialize: ({ protocolVersion } = {}) => ({
     protocolVersion: PROTOCOL_VERSIONS.includes(protocolVersion) ? protocolVersion : PROTOCOL_VERSIONS[0],
     capabilities: { tools: {}, resources: { subscribe: true }, prompts: {}, completions: {} },
-    serverInfo: { name: "daily-color", title: "Daily color", version },
+    serverInfo: { name: "daily-color", title: "Daily color", version, icons: [icon()] },
     instructions:
       "Look up the color of any day, and the colors that go with it, with get_daily_colors. " +
       "The same colors are resources at daily-color://YYYY-MM-DD and daily-color://today.",

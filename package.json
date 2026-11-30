@@ -39,7 +39,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint --fix",
     "lint:check": "eslint",
-    "og-image": "node scripts/og-image.js",
+    "images": "node scripts/images.js",
     "package:lint": "npx npm-package-json-lint .",
     "prepublishOnly": "npm run webpack",
     "test": "node --test \"test/*.js\"",
