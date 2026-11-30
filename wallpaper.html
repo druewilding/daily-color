@@ -36,10 +36,14 @@
       const { contrastColor, getDailyPalette, oklch, toOklch } = DailyColor;
 
       // ?date=2027-01-01 for another day's, and ?plain for no label. Without a
-      // date it follows the clock, so a page left open as a wallpaper (in an
-      // app like Plash) turns over at midnight.
+      // date, or with ?date=tomorrow (or today or yesterday), it follows the
+      // clock, so a page left open as a wallpaper (in an app like Plash) turns
+      // over at midnight.
+      const NAMED_DAYS = { today: 0, tomorrow: 1, yesterday: -1 };
       const params = new URLSearchParams(location.search);
       const fixedDate = dateFromUrl();
+      const name = (params.get("date") || "").trim().toLowerCase();
+      const offset = Object.hasOwn(NAMED_DAYS, name) ? NAMED_DAYS[name] : 0;
       const showLabel = !params.has("plain");
       const locale = navigator.languages.find((l) => /^en\b/i.test(l)) || "en";
 
@@ -47,7 +51,7 @@
       let shownDay = "";
 
       function draw() {
-        const date = fixedDate || startOfDay(new Date());
+        const date = currentDate();
         shownDay = isoDate(date);
         const dpr = window.devicePixelRatio || 1;
         paint(canvas, date, Math.round(innerWidth * dpr), Math.round(innerHeight * dpr), dpr);
@@ -266,8 +270,9 @@
         return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
       }
 
-      function startOfDay(d) {
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      function currentDate() {
+        const now = new Date();
+        return fixedDate || new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
       }
 
       function isoDate(d) {
@@ -285,7 +290,7 @@
         resizing = setTimeout(draw, 150);
       });
       setInterval(() => {
-        if (!fixedDate && isoDate(new Date()) !== shownDay) draw();
+        if (!fixedDate && isoDate(currentDate()) !== shownDay) draw();
       }, 60 * 1000);
     </script>
   </body>
