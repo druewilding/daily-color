@@ -33,7 +33,7 @@
     <canvas id="wallpaper" aria-label="A wallpaper in the day's color"></canvas>
 
     <script>
-      const { contrastColor, getDailyPalette, oklch, toOklch } = DailyColor;
+      const { contrastRatio, getDailyPalette, oklch, toOklch } = DailyColor;
 
       // ?date=2027-01-01 for another day's, and ?plain for no label. Without a
       // date, or with ?date=tomorrow (or today or yesterday), it follows the
@@ -212,29 +212,43 @@
         ctx.restore();
 
         if (showLabel) {
-          // Small and out of the way, in whatever color reads on what's under it
+          // Small and out of the way, in black or white, whichever reads on
+          // what's under it. It looks at a few spots across the label, since
+          // the colors can change from one side of it to the other.
           const gap = 56 * scale;
-          const under = small.data.slice(
-            ((gh - 1 - Math.round(gap / step)) * gw + Math.round(gap / step)) * 4,
-            ((gh - 1 - Math.round(gap / step)) * gw + Math.round(gap / step)) * 4 + 3
-          );
-          const ink = contrastColor("#" + [...under].map((v) => v.toString(16).padStart(2, "0")).join(""));
+          const under = [];
+          for (const dx of [0, 90, 180]) {
+            for (const dy of [0, 34, 62]) {
+              const i = Math.min(gw - 1, Math.round((gap + dx * scale) / step));
+              const j = Math.min(gh - 1, Math.round((height - gap - dy * scale) / step));
+              const o = (j * gw + i) * 4;
+              under.push("#" + [0, 1, 2].map((c) => small.data[o + c].toString(16).padStart(2, "0")).join(""));
+            }
+          }
+          // Black or white, whichever is easier to read at its hardest spot
+          const worstFor = (ink) => Math.min(...under.map((hex) => contrastRatio(ink, hex)));
+          const ink = worstFor("#ffffff") >= worstFor("#000000") ? "#ffffff" : "#000000";
+          // See-through on strong contrast, so it stays quiet, and more solid
+          // the less contrast there is, so it still reads on pale days
+          const worst = worstFor(ink);
+          const boost = Math.min(1, Math.max(0, (8 - worst) / 4));
+          const strength = (alpha) => alpha + (1 - alpha) * boost;
           ctx.save();
           ctx.fillStyle = ink;
-          ctx.globalAlpha = 0.85;
+          ctx.globalAlpha = strength(0.85);
           ctx.textBaseline = "alphabetic";
           ctx.font = `500 ${22 * scale}px "JetBrains Mono", ui-monospace, monospace`;
           ctx.fillText(palette.color, gap, height - gap);
           // The day of the week on top, a little bigger, then the date
           const sans = "Inter, ui-sans-serif, system-ui, sans-serif";
-          ctx.globalAlpha = 0.65;
+          ctx.globalAlpha = strength(0.65);
           ctx.font = `500 ${18 * scale}px ${sans}`;
           ctx.fillText(
             date.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }),
             gap,
             height - gap - 34 * scale
           );
-          ctx.globalAlpha = 0.8;
+          ctx.globalAlpha = strength(0.8);
           ctx.font = `500 ${24 * scale}px ${sans}`;
           ctx.fillText(date.toLocaleDateString(locale, { weekday: "long" }), gap, height - gap - 62 * scale);
           ctx.restore();
