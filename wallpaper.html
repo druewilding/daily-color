@@ -38,11 +38,12 @@
       // ?date=2027-01-01 for another day's, and ?plain for no label. Without a
       // date, or with ?date=tomorrow (or today or yesterday), it follows the
       // clock, so a page left open as a wallpaper (in an app like Plash) turns
-      // over at midnight.
+      // over at midnight. ?date=random picks any day, and keeps it until the
+      // page loads again.
       const NAMED_DAYS = { today: 0, tomorrow: 1, yesterday: -1 };
       const params = new URLSearchParams(location.search);
-      const fixedDate = dateFromUrl();
       const name = (params.get("date") || "").trim().toLowerCase();
+      const fixedDate = dateFromUrl();
       const offset = Object.hasOwn(NAMED_DAYS, name) ? NAMED_DAYS[name] : 0;
       const showLabel = !params.has("plain");
       const locale = navigator.languages.find((l) => /^en\b/i.test(l)) || "en";
@@ -266,8 +267,14 @@
       }
 
       function dateFromUrl() {
+        if (name === "random") return randomDay();
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(params.get("date") || "");
         return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+      }
+
+      // Any day this century, a different one every time the page loads
+      function randomDay() {
+        return new Date(2000, 0, 1 + Math.floor(Math.random() * 36525));
       }
 
       function currentDate() {

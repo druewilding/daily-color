@@ -152,7 +152,7 @@ Just want to see today's color?
 
 There is a demo on [www.druewilding.com/daily-color](https://www.druewilding.com/daily-color/)
 
-Want to see a particular date? No problem, just add a `date` parameter, for example [www.druewilding.com/daily-color/?date=2025-01-29](https://www.druewilding.com/daily-color/?date=2025-01-29). It also knows `?date=today`, `?date=tomorrow` and `?date=yesterday`, and so does the wallpaper below.
+Want to see a particular date? No problem, just add a `date` parameter, for example [www.druewilding.com/daily-color/?date=2025-01-29](https://www.druewilding.com/daily-color/?date=2025-01-29). It also knows `?date=today`, `?date=tomorrow` and `?date=yesterday`, and `?date=random` picks any day this century. So does the wallpaper below.
 
 And if you want to see the coming colors for the next month you can see them on [www.druewilding.com/daily-color/month](https://www.druewilding.com/daily-color/month)
 
