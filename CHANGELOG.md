@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/druewilding/daily-color/compare/v4.0.1...v4.1.0) (2026-11-30)
+
+
+### Features
+
+* Accept today, tomorrow and yesterday as dates ([#86](https://github.com/druewilding/daily-color/issues/86)) ([e56101a](https://github.com/druewilding/daily-color/commit/e56101a1996b83c9217a9b27913e92e97265d4c6))
+
 ## [4.0.1](https://github.com/druewilding/daily-color/compare/v4.0.0...v4.0.1) (2026-11-30)
 
 
