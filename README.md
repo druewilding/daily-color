@@ -156,6 +156,8 @@ Want to see a particular date? No problem, just add a `date` parameter, for exam
 
 And if you want to see the coming colors for the next month you can see them on [www.druewilding.com/daily-color/month](https://www.druewilding.com/daily-color/month)
 
+There's also a wallpaper for your computer, in the day's color and the colors that go with it, on [www.druewilding.com/daily-color/wallpaper](https://www.druewilding.com/daily-color/wallpaper). It's different every day. Add `?plain` to the address to leave the label off. To have it change by itself, open it in an app that shows a web page as your desktop, like [Plash](https://sindresorhus.com/plash) on a Mac. Left open, it turns over at midnight.
+
 ## Development
 
 Install dependencies:
