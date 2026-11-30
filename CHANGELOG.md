@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.2.0](https://github.com/druewilding/daily-color/compare/v4.1.0...v4.2.0) (2026-11-30)
+
+
+### Features
+
+* Add a daily wallpaper page, and today, tomorrow, yesterday and random dates on the site ([#88](https://github.com/druewilding/daily-color/issues/88)) ([a94dc8c](https://github.com/druewilding/daily-color/commit/a94dc8cf065630bacf8e5c5dccd92f5827a955d0))
+
 ## [4.1.0](https://github.com/druewilding/daily-color/compare/v4.0.1...v4.1.0) (2026-11-30)
 
 
