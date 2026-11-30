@@ -96,6 +96,37 @@ dailycolor --help                 # all the options
 dailycolor --version
 ```
 
+### For your AI
+
+daily-color comes with an [MCP](https://modelcontextprotocol.io) server, so an AI assistant can look up the color of any day and the colors that go with it. It has one tool, `get_daily_colors`, which takes an optional `date` (like `2027-01-01`, today if left out) and `days` (up to 31 days in a row).
+
+In Claude Code:
+
+```bash
+claude mcp add daily-color -- npx -y -p daily-color daily-color-mcp
+```
+
+In apps that are set up with JSON, like Claude Desktop, Cursor or VS Code:
+
+```json
+{
+  "mcpServers": {
+    "daily-color": {
+      "command": "npx",
+      "args": ["-y", "-p", "daily-color", "daily-color-mcp"]
+    }
+  }
+}
+```
+
+Then ask something like "What's today's color, and what goes with it?" or "Give me the colors for next week".
+
+To try the server out by hand, open it in the MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector node bin/daily-color-mcp.js
+```
+
 Just want to see today's color?
 
 There is a demo on [www.druewilding.com/daily-color](https://www.druewilding.com/daily-color/)

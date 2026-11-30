@@ -7,7 +7,9 @@
     "daily",
     "date",
     "hash",
-    "hex color"
+    "hex color",
+    "mcp",
+    "model context protocol"
   ],
   "homepage": "https://github.com/druewilding/daily-color#readme",
   "bugs": {
@@ -23,6 +25,7 @@
   ],
   "main": "index.js",
   "bin": {
+    "daily-color-mcp": "bin/daily-color-mcp.js",
     "dailycolor": "bin/dailycolor.js"
   },
   "repository": {
@@ -37,7 +40,7 @@
     "lint:check": "eslint",
     "package:lint": "npx npm-package-json-lint .",
     "prepublishOnly": "npm run webpack",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.js\"",
     "webpack": "npx webpack"
   },
   "devDependencies": {
