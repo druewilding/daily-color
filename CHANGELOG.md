@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.3.0](https://github.com/druewilding/daily-color/compare/v4.2.0...v4.3.0) (2026-11-30)
+
+
+### Features
+
+* Add a wallpaper command that helps anyone to set background on their machine ([#90](https://github.com/druewilding/daily-color/issues/90)) ([2ec9dea](https://github.com/druewilding/daily-color/commit/2ec9dea82aba0a2c6e3e531935a2ca4c9b3692e0))
+
 ## [4.2.0](https://github.com/druewilding/daily-color/compare/v4.1.0...v4.2.0) (2026-11-30)
 
 
