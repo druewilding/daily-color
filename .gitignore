@@ -1,1 +1,4 @@
 node_modules
+
+# Made by scripts/og-image.js when the site deploys
+og-image.png

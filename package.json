@@ -34,15 +34,16 @@
   },
   "type": "module",
   "scripts": {
+    "dev": "serve --listen 6766",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --fix",
     "lint:check": "eslint",
+    "og-image": "node scripts/og-image.js",
     "package:lint": "npx npm-package-json-lint .",
     "prepublishOnly": "npm run webpack",
     "test": "node --test \"test/*.js\"",
-    "webpack": "npx webpack",
-    "dev": "serve --listen 6766"
+    "webpack": "npx webpack"
   },
   "devDependencies": {
     "eslint-config-plus-prettier": "5.0.0",

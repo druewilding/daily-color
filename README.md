@@ -169,6 +169,13 @@ See the demo page at [localhost:6766](http://localhost:6766):
 npm run dev
 ```
 
+Make the picture that shows when someone shares the page (it needs Chrome, and the site makes a new one every day when it deploys):
+
+```bash
+npm run og-image                        # today's
+npm run og-image -- --date 2027-01-01   # another day's
+```
+
 Run tests:
 
 ```bash
