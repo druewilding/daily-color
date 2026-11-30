@@ -123,6 +123,9 @@ test("the CLI explains what went wrong", () => {
   const badDate = cli("--date", "2027-02-30");
   assert.equal(badDate.status, 1);
   assert.match(badDate.stderr, /isn't a date/);
+
+  // Date reads years 0 to 99 as 1900 to 1999
+  assert.equal(cli("--date", "0050-06-01").status, 1);
 });
 
 test("OKLCH there and back", () => {

@@ -96,6 +96,57 @@ dailycolor --help                 # all the options
 dailycolor --version
 ```
 
+### For your AI
+
+daily-color comes with an [MCP](https://modelcontextprotocol.io) server, so an AI assistant can look up the color of any day and the colors that go with it. It has:
+
+- A tool, `get_daily_colors`, which the AI uses when it wants colors. It takes an optional `date` (like `2027-01-01`, today if left out) and `days` (up to 31 days in a row).
+- Resources, which you can attach to a conversation yourself: `daily-color://today`, or any day, like `daily-color://2027-01-01`. Apps that subscribe to `daily-color://today` hear when it changes at midnight.
+- A prompt, `theme_from_daily_color`, which asks for a website color theme made from a day's colors. It takes an optional `date`, and `mode` (`light` or `dark`, or leave it out for both). In Claude Code it's the `/mcp__daily-color__theme_from_daily_color` command.
+
+Apps that support it can suggest dates and modes as you type them.
+
+In Claude Code:
+
+```bash
+claude mcp add daily-color -- npx -y -p daily-color daily-color-mcp
+```
+
+In Claude Desktop (Settings → Developer → Edit Config) or Cursor (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "daily-color": {
+      "command": "npx",
+      "args": ["-y", "-p", "daily-color", "daily-color-mcp"]
+    }
+  }
+}
+```
+
+In VS Code (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "daily-color": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "-p", "daily-color", "daily-color-mcp"]
+    }
+  }
+}
+```
+
+Then ask something like "What's today's color, and what goes with it?" or "Give me the colors for next week".
+
+To try the server out by hand, open it in the MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector node bin/daily-color-mcp.js
+```
+
 Just want to see today's color?
 
 There is a demo on [www.druewilding.com/daily-color](https://www.druewilding.com/daily-color/)
@@ -110,6 +161,19 @@ Install dependencies:
 
 ```bash
 npm install
+```
+
+See the demo page at [localhost:6766](http://localhost:6766):
+
+```bash
+npm run dev
+```
+
+Make the pictures in the day's color: the one that shows when someone shares the page, and the home screen icons for phones. It needs Chrome, and the site makes new ones every day when it deploys:
+
+```bash
+npm run images                        # today's
+npm run images -- --date 2027-01-01   # another day's
 ```
 
 Run tests:

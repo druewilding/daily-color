@@ -1,1 +1,6 @@
 node_modules
+
+# Made by scripts/images.js when the site deploys
+og-image.png
+apple-touch-icon.png
+icon-*.png

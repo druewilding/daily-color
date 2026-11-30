@@ -1,0 +1,62 @@
+name: Deploy please
+
+# Puts the site on GitHub Pages, with pictures in the day's color: one for
+# link previews (og-image.png) and icons for phone home screens. Those don't
+# run JavaScript, so the pictures are made here, and the site is deployed
+# again every night to keep them today's.
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [created]
+  # GitHub can start scheduled runs late when it's busy, and turns them off in
+  # a public repo after 60 days with no activity. If the pictures stop
+  # changing, turn this workflow back on in the Actions tab.
+  schedule:
+    - cron: "7 0 * * *" # just after midnight UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time, and never cut one off halfway
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: node
+
+      # Chrome comes with GitHub's Ubuntu runners
+      - name: Make today's pictures
+        run: node scripts/images.js --stamp
+        env:
+          TZ: UTC
+
+      - name: Set up Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
