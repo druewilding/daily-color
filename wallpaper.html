@@ -198,13 +198,18 @@
           ctx.textBaseline = "alphabetic";
           ctx.font = `500 ${22 * scale}px "JetBrains Mono", ui-monospace, monospace`;
           ctx.fillText(palette.color, gap, height - gap);
+          // The day of the week on top, a little bigger, then the date
+          const sans = "Inter, ui-sans-serif, system-ui, sans-serif";
           ctx.globalAlpha = 0.65;
-          ctx.font = `500 ${18 * scale}px Inter, ui-sans-serif, system-ui, sans-serif`;
+          ctx.font = `500 ${18 * scale}px ${sans}`;
           ctx.fillText(
-            date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" }),
+            date.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }),
             gap,
             height - gap - 34 * scale
           );
+          ctx.globalAlpha = 0.8;
+          ctx.font = `500 ${24 * scale}px ${sans}`;
+          ctx.fillText(date.toLocaleDateString(locale, { weekday: "long" }), gap, height - gap - 62 * scale);
           ctx.restore();
         }
       }
