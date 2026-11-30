@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.0](https://github.com/druewilding/daily-color/compare/v3.0.0...v4.0.0) (2026-11-30)
+
+
+### Features
+
+* Add an MCP server for AI assistants, and daily pictures and icons for the site ([#82](https://github.com/druewilding/daily-color/issues/82)) ([f62fc0c](https://github.com/druewilding/daily-color/commit/f62fc0ca498c51a66b6694031a899600a05a1137))
+
 ## [3.0.0](https://github.com/druewilding/daily-color/compare/v2.3.19...v3.0.0) (2026-11-21)
 
 
