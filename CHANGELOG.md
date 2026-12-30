@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.3.1](https://github.com/druewilding/daily-color/compare/v4.3.0...v4.3.1) (2026-12-30)
+
+
+### Chores
+
+* Update dependencies ([#92](https://github.com/druewilding/daily-color/issues/92)) ([4df51f6](https://github.com/druewilding/daily-color/commit/4df51f6d9d583db50dffc5919236446e5b5dd082))
+
 ## [4.3.0](https://github.com/druewilding/daily-color/compare/v4.2.0...v4.3.0) (2026-11-30)
 
 
