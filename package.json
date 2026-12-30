@@ -49,8 +49,8 @@
   "devDependencies": {
     "eslint-config-plus-prettier": "5.0.0",
     "serve": "14.2.8",
-    "webpack": "5.113.0",
-    "webpack-cli": "7.3.1"
+    "webpack": "5.114.1",
+    "webpack-cli": "7.3.3"
   },
   "prettier": "eslint-config-plus-prettier/prettier"
 }
